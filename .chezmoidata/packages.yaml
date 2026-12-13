@@ -1,0 +1,142 @@
+# Lista única de pacotes. Editou aqui -> o próximo `chezmoi apply` instala o que faltar
+# (os scripts run_onchange_ rodam de novo quando o conteúdo deles muda).
+
+packages:
+  # ------------------------------------------------------------------ Linux (repos da distro)
+  apt:
+    # base
+    - git
+    - curl
+    - wget
+    - unzip
+    - gpg
+    - ca-certificates
+    - fontconfig
+    # shell e editor
+    - fish
+    - neovim
+    # CLI
+    - fzf
+    - ripgrep
+    - zoxide
+    - bat          # vira `bat` via symlink (no Ubuntu o comando é batcat)
+    - jq
+    - yq
+    - btop
+    - lazygit
+    # containers
+    - podman
+    - podman-compose
+    # GUI
+    - flatpak
+    # para o mise compilar o Erlang
+    - build-essential
+    - autoconf
+    - m4
+    - libncurses-dev
+    - libssl-dev
+
+  dnf:
+    - git
+    - curl
+    - wget
+    - unzip
+    - fontconfig
+    - dnf-plugins-core
+    - fish
+    - neovim
+    - fzf
+    - ripgrep
+    - zoxide
+    - bat
+    - jq
+    - yq
+    - btop
+    - gh
+    - lazygit
+    - podman
+    - podman-compose
+    - flatpak
+    - gcc
+    - gcc-c++
+    - make
+    - autoconf
+    - m4
+    - perl
+    - ncurses-devel
+    - openssl-devel
+
+  pacman:
+    - git
+    - curl
+    - wget
+    - unzip
+    - fontconfig
+    - fish
+    - neovim
+    - fzf
+    - ripgrep
+    - zoxide
+    - bat
+    - jq
+    - go-yq        # o "yq" do Arch é outro (wrapper python do jq)
+    - btop
+    - github-cli
+    - lazygit
+    - starship
+    - mise
+    - ghostty
+    - ttf-jetbrains-mono-nerd
+    - podman
+    - podman-compose
+    - flatpak
+    - base-devel
+    - ncurses
+    - openssl
+
+  # Apps GUI no Linux: Flathub, mesmo ID nas 3 distros (VS Code e Ghostty são nativos)
+  flatpak:
+    - com.google.Chrome
+    - app.zen_browser.zen
+    - com.slack.Slack
+    - com.discordapp.Discord
+    - org.telegram.desktop
+    - com.usebruno.Bruno
+    - md.obsidian.Obsidian
+    - com.bitwarden.desktop
+
+  # ------------------------------------------------------------------ Windows (winget)
+  winget:
+    cli:
+      - Microsoft.PowerShell
+      - Git.Git
+      - GitHub.cli
+      - JesseDuffield.lazygit
+      - junegunn.fzf
+      - BurntSushi.ripgrep.MSVC
+      - ajeetdsouza.zoxide
+      - sharkdp.bat
+      - jqlang.jq
+      - MikeFarah.yq
+      - Neovim.Neovim
+      - Starship.Starship
+      - jdx.mise
+      - twpayne.chezmoi
+      - DEVCOM.JetBrainsMonoNerdFont
+      # Erlang/Elixir pelo winget: no Windows o mise não compila o Erlang direito
+      - Erlang.ErlangOTP
+      - Elixir.Elixir
+    gui:
+      - Google.Chrome
+      - Zen-Team.Zen-Browser
+      - SlackTechnologies.Slack
+      - Discord.Discord
+      - Telegram.TelegramDesktop
+      - Microsoft.VisualStudioCode
+      - Bruno.Bruno
+      - Obsidian.Obsidian
+      - Bitwarden.Bitwarden
+      - Valve.Steam
+      - OBSProject.OBSStudio
+      - Microsoft.PowerToys
+      - 7zip.7zip

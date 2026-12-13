@@ -1,0 +1,16 @@
+{{ if eq .chezmoi.os "linux" -}}
+#!/usr/bin/env bash
+# Instala as linguagens do ~/.config/mise/config.toml. Roda de novo quando ele muda.
+# mise config hash: {{ include "dot_config/mise/config.toml.tmpl" | sha256sum }}
+set -euo pipefail
+export PATH="$HOME/.local/bin:$PATH"
+command -v mise >/dev/null || { echo "    ! mise não encontrado, pulando linguagens"; exit 0; }
+
+# Erlang é compilado do fonte: sem GUI/docs fica bem mais rápido
+export KERL_CONFIGURE_OPTIONS="--without-javac --without-wx --without-odbc --without-debugger --without-observer --without-et"
+export KERL_BUILD_DOCS=no
+
+printf '\n\e[32m==>\e[0m \e[1mLinguagens (mise) — o Erlang leva alguns minutos na primeira vez\e[0m\n'
+cd "$HOME"
+mise install --yes
+{{ end -}}

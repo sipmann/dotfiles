@@ -1,0 +1,32 @@
+{{- /*
+  Config local do chezmoi (gerada uma vez em cada máquina, fica em ~/.config/chezmoi/chezmoi.toml).
+  Nome e email nunca vão para o repo: são perguntados no primeiro `chezmoi init`.
+  Para perguntar de novo: chezmoi init --prompt
+*/ -}}
+{{- $name  := promptStringOnce . "name"  "Seu nome para commits do Git" -}}
+{{- $email := promptStringOnce . "email" "Seu email para commits do Git" -}}
+{{- $gui   := promptBoolOnce   . "gui"   "Instalar apps com interface gráfica (navegador, Slack, VS Code...)" true -}}
+
+{{- /* distro: ubuntu | fedora | arch (vazio no Windows) */ -}}
+{{- $distro := "" -}}
+{{- if eq .chezmoi.os "linux" -}}
+{{-   $id   := .chezmoi.osRelease.id -}}
+{{-   $like := get .chezmoi.osRelease "idLike" | default "" -}}
+{{-   if or (eq $id "arch") (contains "arch" $like) -}}
+{{-     $distro = "arch" -}}
+{{-   else if or (eq $id "fedora") (contains "fedora" $like) -}}
+{{-     $distro = "fedora" -}}
+{{-   else if or (eq $id "ubuntu") (eq $id "debian") (contains "ubuntu" $like) (contains "debian" $like) -}}
+{{-     $distro = "ubuntu" -}}
+{{-   else -}}
+{{-     writeToStdout (printf "aviso: distro '%s' não suportada; só as configs serão aplicadas\n" $id) -}}
+{{-   end -}}
+{{- end -}}
+
+sourceDir = {{ .chezmoi.sourceDir | quote }}
+
+[data]
+  name   = {{ $name | quote }}
+  email  = {{ $email | quote }}
+  gui    = {{ $gui }}
+  distro = {{ $distro | quote }}

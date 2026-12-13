@@ -1,0 +1,18 @@
+# Linguagens globais. Projetos podem fixar versões próprias com um mise.toml na pasta.
+[tools]
+node = "lts"
+python = "3.14"
+uv = "latest"
+java = "temurin-21"     # Clojure precisa de Java
+{{- if ne .chezmoi.os "windows" }}
+clojure = "latest"
+erlang = "latest"
+elixir = "latest"
+{{- end }}
+{{- if eq .chezmoi.os "windows" }}
+# No Windows: Erlang e Elixir vêm do winget, Clojure via Leiningen (lein)
+{{- end }}
+
+[settings]
+# python: usa o uv para criar venvs mais rápido
+python.uv_venv_auto = true

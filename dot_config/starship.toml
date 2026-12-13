@@ -1,0 +1,54 @@
+# Mesmo prompt no fish (Linux) e no PowerShell (Windows).
+"$schema" = 'https://starship.rs/config-schema.json'
+
+add_newline = true
+format = """
+$os$directory$git_branch$git_status$nodejs$python$java$elixir$container\
+$fill$cmd_duration$time
+$character"""
+
+[os]
+disabled = false
+style = "bold blue"
+
+[fill]
+symbol = " "
+
+[directory]
+truncation_length = 4
+truncate_to_repo = true
+style = "bold cyan"
+
+[git_branch]
+symbol = " "
+style = "bold purple"
+
+[git_status]
+style = "bold yellow"
+
+[cmd_duration]
+min_time = 2000
+format = "[ $duration]($style) "
+style = "yellow"
+
+[time]
+disabled = false
+format = "[$time]($style)"
+time_format = "%H:%M"
+style = "dimmed white"
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"
+
+[nodejs]
+format = "[ $version]($style) "
+
+[python]
+format = "[ $version( \\($virtualenv\\))]($style) "
+
+[java]
+format = "[ $version]($style) "
+
+[elixir]
+format = "[ $version]($style) "

@@ -1,0 +1,19 @@
+{{ if eq .chezmoi.os "windows" -}}
+# Liga o $PROFILE do PowerShell (7 e 5.1) ao ~\.config\powershell\profile.ps1 do chezmoi.
+# O caminho de Documentos pode estar no OneDrive, por isso não dá pra gerenciar o $PROFILE direto.
+$line = '. "$HOME\.config\powershell\profile.ps1"'
+$docs = [Environment]::GetFolderPath('MyDocuments')
+
+foreach ($dir in 'PowerShell', 'WindowsPowerShell') {
+    $profilePath = Join-Path $docs "$dir\Microsoft.PowerShell_profile.ps1"
+    New-Item -ItemType Directory -Force (Split-Path $profilePath) | Out-Null
+    if (Test-Path $profilePath) {
+        if ((Get-Content $profilePath -Raw) -match [regex]::Escape('.config\powershell\profile.ps1')) { continue }
+        Copy-Item $profilePath "$profilePath.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
+        Add-Content -Path $profilePath -Value "`n$line" -Encoding utf8
+    } else {
+        Set-Content -Path $profilePath -Value $line -Encoding utf8
+    }
+    Write-Host "    profile: $profilePath"
+}
+{{ end -}}

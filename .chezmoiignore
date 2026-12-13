@@ -1,0 +1,10 @@
+README.md
+install.sh
+install.ps1
+
+{{ if eq .chezmoi.os "windows" }}
+.config/fish
+.config/ghostty
+{{ else }}
+.config/powershell
+{{ end }}

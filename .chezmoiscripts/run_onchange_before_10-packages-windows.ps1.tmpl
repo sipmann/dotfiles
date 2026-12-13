@@ -1,0 +1,56 @@
+{{ if eq .chezmoi.os "windows" -}}
+# Instala os pacotes do Windows via winget.
+# Roda de novo sempre que este script ou .chezmoidata/packages.yaml mudar.
+$ErrorActionPreference = 'Continue'
+
+$cli = @(
+{{- range .packages.winget.cli }}
+    '{{ . }}'
+{{- end }}
+)
+$gui = @(
+{{- if .gui }}
+{{- range .packages.winget.gui }}
+    '{{ . }}'
+{{- end }}
+{{- end }}
+)
+
+function Install-WingetPackage([string]$Id) {
+    winget list --id $Id -e --accept-source-agreements *> $null
+    if ($LASTEXITCODE -eq 0) { return }
+    Write-Host "    instalando $Id"
+    winget install --id $Id -e --silent --accept-source-agreements --accept-package-agreements --disable-interactivity *> $null
+    if ($LASTEXITCODE -ne 0) { Write-Warning "nao instalou: $Id (codigo $LASTEXITCODE)" }
+}
+
+Write-Host "`n==> Pacotes (winget)" -ForegroundColor Green
+foreach ($id in $cli + $gui) { Install-WingetPackage $id }
+
+# ~\.local\bin no PATH do usuário (lein e outros binários soltos)
+$bin = Join-Path $HOME '.local\bin'
+New-Item -ItemType Directory -Force $bin | Out-Null
+# ~\.local\bin e as pastas que os instaladores do Erlang e do Elixir não põem no PATH
+$extraPaths = @(
+    $bin
+    "$env:ProgramFiles\Erlang OTP\bin"
+    "$env:ProgramFiles\Elixir\bin"
+)
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$parts = @($userPath -split ';' | Where-Object { $_ })
+foreach ($p in $extraPaths) {
+    if ((Test-Path $p) -and ($parts -notcontains $p)) { $parts += $p; Write-Host "    PATH += $p" }
+}
+[Environment]::SetEnvironmentVariable('Path', ($parts -join ';'), 'User')
+
+# Clojure no Windows: Leiningen (lein.bat baixa o resto no primeiro uso, precisa do java do mise)
+$lein = Join-Path $bin 'lein.bat'
+if (-not (Test-Path $lein)) {
+    try {
+        Invoke-WebRequest 'https://raw.githubusercontent.com/technomancy/leiningen/stable/bin/lein.bat' -OutFile $lein -UseBasicParsing
+        Write-Host "    lein.bat"
+    } catch { Write-Warning "nao baixou o lein.bat: $_" }
+}
+
+Write-Host "    pacotes ok"
+{{ end -}}

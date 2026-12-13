@@ -1,0 +1,12 @@
+{{ if eq .chezmoi.os "windows" -}}
+# Instala as linguagens do ~\.config\mise\config.toml. Roda de novo quando ele muda.
+# mise config hash: {{ include "dot_config/mise/config.toml.tmpl" | sha256sum }}
+
+# o winget acabou de instalar o mise: recarrega o PATH desta sessão
+$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+if (-not (Get-Command mise -ErrorAction SilentlyContinue)) { Write-Warning "mise nao encontrado, pulando linguagens"; exit 0 }
+
+Write-Host "`n==> Linguagens (mise)" -ForegroundColor Green
+Set-Location $HOME
+mise install --yes
+{{ end -}}
