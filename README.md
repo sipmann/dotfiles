@@ -46,5 +46,6 @@ chezmoi cd                                # vai para a pasta do repo
 .chezmoidata/          lista de pacotes (apt, dnf, pacman, flatpak, winget)
 .chezmoiscripts/       instalação de pacotes, mise, shell padrão, profile do PowerShell
 dot_config/            ~/.config (fish, starship, ghostty, mise, powershell, nvim)
+AppData/Local/nvim/    nvim no Windows (inclui os arquivos de dot_config/nvim)
 dot_gitconfig.tmpl     ~/.gitconfig
 ```
