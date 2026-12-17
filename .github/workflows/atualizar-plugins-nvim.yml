@@ -27,8 +27,10 @@ jobs:
           curl -fsSL https://mise.run | sh
           export PATH="$HOME/.local/bin:$PATH"
           mise use -g "aqua:neovim/neovim@$versao" tree-sitter@latest
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          echo "$HOME/.local/share/mise/shims" >> "$GITHUB_PATH"
+          # a pasta real dos binários (não os shims): o script troca as pastas XDG para isolar o nvim,
+          # e aí o mise não acharia mais a própria config
+          dirname "$(mise which nvim)" >> "$GITHUB_PATH"
+          dirname "$(mise which tree-sitter)" >> "$GITHUB_PATH"
 
       - name: Atualiza os plugins e confere
         run: .github/scripts/atualizar-plugins-nvim.sh "$RUNNER_TEMP/nvim"
