@@ -15,6 +15,11 @@ $gui = @(
 {{- end }}
 {{- end }}
 )
+$remove = @(
+{{- range .packages.winget.remove }}
+    '{{ . }}'
+{{- end }}
+)
 
 # Cada instalação tem um tempo máximo (padrão 10 min, ou WINGET_TIMEOUT_MIN): se o winget
 # travar (o instalador do Chrome às vezes fica parado, ou um UAC escondido atrás da janela),
@@ -48,6 +53,13 @@ function Install-WingetPackage([string]$Id) {
 }
 
 Write-Host "`n==> Pacotes (winget)" -ForegroundColor Green
+foreach ($id in $remove) {
+    winget list --id $id -e --accept-source-agreements *> $null
+    if ($LASTEXITCODE -ne 0) { continue }
+    Write-Host "    removendo $id"
+    winget uninstall --id $id -e --silent --disable-interactivity *> $null
+    if ($LASTEXITCODE -ne 0) { Write-Warning "nao removeu: $id (codigo $LASTEXITCODE)" }
+}
 foreach ($id in $cli + $gui) { Install-WingetPackage $id }
 if ($falhas) {
     Write-Warning ("ficaram sem instalar: " + ($falhas -join ', ') + ". Rode 'winget install --id <id> -e' na mao.")

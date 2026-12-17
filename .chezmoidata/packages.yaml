@@ -137,3 +137,7 @@ packages:
       - OBSProject.OBSStudio
       - Microsoft.PowerToys
       - 7zip.7zip
+    # Instalados por versões antigas deste repo e que agora vêm de outro lugar:
+    # o próximo `chezmoi apply` desinstala se estiverem na máquina.
+    remove:
+      - Neovim.Neovim   # agora vem do mise (dot_config/mise), versão fixa
