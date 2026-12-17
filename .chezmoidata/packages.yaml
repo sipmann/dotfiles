@@ -77,6 +77,13 @@ packages:
     - podman-compose
     - flatpak
 
+  # Instalados por versões antigas deste repo e que agora vêm de outro lugar: o próximo
+  # `chezmoi apply` desinstala (só se nenhum outro pacote depender deles).
+  remove:
+    apt: [neovim, neovim-runtime]   # o nvim agora vem do mise (dot_config/mise), versão fixa
+    dnf: [neovim]
+    pacman: [neovim]
+
   # ------------------------------------------------------------------ macOS (Homebrew)
   brew:
     - git

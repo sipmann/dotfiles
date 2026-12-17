@@ -33,6 +33,38 @@ install_all() {
 mkdir -p "$HOME/.local/bin"
 export PATH="$HOME/.local/bin:$PATH"
 
+# ------------------------------------------------------------------ pacotes que saíram da lista
+# Ex.: o neovim da distro, que versões antigas instalavam e que agora vem do mise.
+# Só remove se o mise já estiver instalado e se nenhum outro pacote depender dele.
+{{- $gerenciador := get (dict "ubuntu" "apt" "fedora" "dnf" "arch" "pacman") .distro }}
+REMOVE=({{ range (get .packages.remove $gerenciador) }} {{ . }}{{ end }} )
+remove_old() {
+  ((${#REMOVE[@]})) || return 0
+  have mise || return 0
+  local p
+  for p in "${REMOVE[@]}"; do
+    case $DISTRO in
+      ubuntu)
+        dpkg -s "$p" >/dev/null 2>&1 || continue
+        # o apt removeria junto quem depende dele: só segue se for o único da lista
+        if (( $(apt-get -s remove "$p" 2>/dev/null | grep -c '^Remv') > 1 )); then
+          warn "não removeu $p: outros pacotes dependem dele"; continue
+        fi
+        quiet $SUDO apt-get remove -y "$p" && info "removido: $p" || warn "não removeu: $p" ;;
+      fedora)
+        rpm -q "$p" >/dev/null 2>&1 || continue
+        if rpm -q --whatrequires "$p" >/dev/null 2>&1; then
+          warn "não removeu $p: outros pacotes dependem dele"; continue
+        fi
+        quiet $SUDO dnf remove -y "$p" && info "removido: $p" || warn "não removeu: $p" ;;
+      arch)
+        pacman -Q "$p" >/dev/null 2>&1 || continue
+        # o pacman já recusa se outro pacote depender dele
+        quiet $SUDO pacman -Rns --noconfirm "$p" && info "removido: $p" || warn "não removeu $p (outros pacotes dependem dele?)" ;;
+    esac
+  done
+}
+
 # ------------------------------------------------------------------ perfil servidor: só o nvim
 if [[ $PERFIL == servidor ]]; then
   step "Pacotes do sistema ($DISTRO, servidor: só o nvim)"
@@ -58,6 +90,7 @@ if [[ $PERFIL == servidor ]]; then
     printf '\n# mise (dotfiles): nvim e ferramentas\neval "$(%s activate %s)"\n' "$mise_bin" "$sh" >> "$rc"
     info "mise ligado no ~/.${sh}rc (abra outro terminal)"
   done
+  remove_old
   info "pacotes ok"
   exit 0
 fi
@@ -147,5 +180,6 @@ if [[ $DISTRO != arch && ! -d $font_dir ]]; then
   rm -rf "$tmp"
 fi
 
+remove_old
 info "pacotes ok"
 {{ end -}}
