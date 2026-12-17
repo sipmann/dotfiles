@@ -1,5 +1,6 @@
-# Toda segunda: atualiza os plugins do nvim (lazy-lock.json), confere que o nvim sobe
-# sem erro e abre (ou atualiza) um PR com o que mudou em cada plugin.
+# Toda segunda: atualiza os plugins do nvim (lazy-lock.json) com quarentena de 7 dias
+# (só commits com 7 dias ou mais), confere que o nvim sobe sem erro e abre (ou atualiza)
+# um PR com o que mudou em cada plugin.
 name: Atualizar plugins do nvim
 
 on:
@@ -41,10 +42,18 @@ jobs:
           fi
           branch=atualizar-plugins-nvim
           {
-            echo "Plugins do nvim com versão nova (\`:Lazy update\` com o nvim do mise; o nvim subiu sem erro com eles)."
+            echo "Plugins do nvim com versão nova, com pelo menos 7 dias (\`:Lazy update\` com o nvim do mise; o nvim subiu sem erro com eles)."
             echo
             cat "$RUNNER_TEMP/nvim/resumo.md"
             echo
+            if [ -s "$RUNNER_TEMP/nvim/quarentena.md" ]; then
+              echo "<details><summary>Na quarentena (commit novo com menos de 7 dias, entra numa próxima semana)</summary>"
+              echo
+              cat "$RUNNER_TEMP/nvim/quarentena.md"
+              echo
+              echo "</details>"
+              echo
+            fi
             echo "Depois do merge, \`chezmoi update\` aplica nas máquinas: o lockfile novo e um \`:Lazy restore\`."
           } > "$RUNNER_TEMP/corpo.md"
           git config user.name "github-actions[bot]"
