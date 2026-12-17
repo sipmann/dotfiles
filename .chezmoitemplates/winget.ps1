@@ -1,13 +1,22 @@
 {{- /* Lista de pacotes e funções do winget, usadas pelos scripts de instalação e de atualização. */ -}}
+{{- $e := includeTemplate "escolhas.json" . | fromJson }}
 $cli = @(
 {{- range .packages.winget.cli }}
     '{{ . }}'
 {{- end }}
+{{- if has "erlang" $e.linguagens }}
+    '{{ .packages.winget.erlang }}'
+{{- end }}
+{{- if has "elixir" $e.linguagens }}
+    '{{ .packages.winget.elixir }}'
+{{- end }}
 )
+# apps escolhidos no `chezmoi init`
 $gui = @(
-{{- if .gui }}
-{{- range .packages.winget.gui }}
-    '{{ . }}'
+{{- range $e.apps }}
+{{- $id := get (get $.packages.apps .) "windows" }}
+{{- if $id }}
+    '{{ $id }}'
 {{- end }}
 {{- end }}
 )

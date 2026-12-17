@@ -43,6 +43,7 @@ foreach ($p in $extraPaths) {
 }
 [Environment]::SetEnvironmentVariable('Path', ($parts -join ';'), 'User')
 
+{{- if has "clojure" (includeTemplate "escolhas.json" . | fromJson).linguagens }}
 # Clojure no Windows: Leiningen (lein.bat baixa o resto no primeiro uso, precisa do java do mise)
 $lein = Join-Path $bin 'lein.bat'
 if (-not (Test-Path $lein)) {
@@ -51,6 +52,7 @@ if (-not (Test-Path $lein)) {
         Write-Host "    lein.bat"
     } catch { Write-Warning "nao baixou o lein.bat: $_" }
 }
+{{- end }}
 
 Write-Host "    pacotes ok"
 {{ end -}}

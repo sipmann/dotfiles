@@ -1,0 +1,21 @@
+{{- /*
+  Escolhas desta máquina, com padrão para quem ainda não respondeu o questionário novo
+  (mantém o que já fazia: perfil completo, todas as linguagens, todos os apps).
+  Uso: {{ $e := includeTemplate "escolhas.json" . | fromJson }}  ->  $e.perfil, $e.linguagens, $e.apps
+*/ -}}
+{{- $so := get (dict "linux" "linux" "darwin" "mac" "windows" "windows") .chezmoi.os -}}
+{{- $perfil := get . "perfil" | default "completo" -}}
+{{- $linguagens := list -}}
+{{- $apps := list -}}
+{{- if eq $perfil "completo" -}}
+{{-   if hasKey . "linguagens" -}}{{- $linguagens = .linguagens -}}
+{{-   else -}}{{- $linguagens = list "node" "python" "java" "clojure" "erlang" "elixir" -}}{{- end -}}
+{{-   if hasKey . "apps" -}}{{- $apps = .apps -}}
+{{-   else if or (not (hasKey . "gui")) .gui -}}
+{{-     range $nome, $ids := .packages.apps -}}{{- if hasKey $ids $so -}}{{- $apps = append $apps $nome -}}{{- end -}}{{- end -}}
+{{-   end -}}
+{{- /* clojure precisa do java; elixir precisa do erlang */ -}}
+{{-   if and (has "clojure" $linguagens) (not (has "java" $linguagens)) -}}{{- $linguagens = append $linguagens "java" -}}{{- end -}}
+{{-   if and (has "elixir" $linguagens) (not (has "erlang" $linguagens)) -}}{{- $linguagens = append $linguagens "erlang" -}}{{- end -}}
+{{- end -}}
+{{- dict "perfil" $perfil "linguagens" $linguagens "apps" $apps | toJson -}}

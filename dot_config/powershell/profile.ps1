@@ -26,3 +26,7 @@ function gd { git diff @args }
 function gc { git commit @args }
 function gp { git push @args }
 function gl { git pull @args }
+
+# Coisas só desta máquina (fora do repo, o chezmoi não mexe)
+$local = Join-Path $HOME '.config\powershell\profile.local.ps1'
+if (Test-Path $local) { . $local }

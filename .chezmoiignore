@@ -2,6 +2,12 @@ README.md
 install.sh
 install.ps1
 
+# Arquivos só da máquina: nunca vêm do repo e um `chezmoi add` por engano não os leva para lá
+.gitconfig.local
+.config/fish/local.fish
+.config/powershell/profile.local.ps1
+
+{{ $e := includeTemplate "escolhas.json" . | fromJson -}}
 {{ if eq .chezmoi.os "windows" }}
 .config/fish
 .config/ghostty
@@ -9,4 +15,11 @@ install.ps1
 {{ else }}
 .config/powershell
 AppData
+{{ end }}
+
+{{- if eq $e.perfil "servidor" }}
+# servidor: só o nvim (e o mise que o instala) e o git
+.config/fish
+.config/ghostty
+.config/starship.toml
 {{ end }}

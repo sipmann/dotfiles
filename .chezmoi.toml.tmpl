@@ -1,13 +1,37 @@
 {{- /*
   Config local do chezmoi (gerada uma vez em cada máquina, fica em ~/.config/chezmoi/chezmoi.toml).
-  Nome e email nunca vão para o repo: são perguntados no primeiro `chezmoi init`.
-  Para perguntar de novo: chezmoi init --prompt
+  Nome, email e as escolhas nunca vão para o repo: são perguntados no primeiro `chezmoi init`.
+  Para perguntar tudo de novo: chezmoi init --prompt
+  Perguntas novas (depois de um update) são feitas no próximo `chezmoi init`.
 */ -}}
+{{- $pkgs := (include ".chezmoidata/packages.yaml" | fromYaml).packages -}}
+{{- $so := get (dict "linux" "linux" "darwin" "mac" "windows" "windows") .chezmoi.os -}}
+
+{{- /* perfil: completo (máquina de trabalho) | servidor (só o nvim). install.sh --servidor responde sozinho */ -}}
+{{- $perfil := "completo" -}}
+{{- if ne .chezmoi.os "windows" -}}
+{{-   $perfil = promptChoiceOnce . "perfil" "Perfil" (list "completo" "servidor") "completo" -}}
+{{- end -}}
+
 {{- $name  := promptStringOnce . "name"  "Seu nome para commits do Git" -}}
 {{- $email := promptStringOnce . "email" "Seu email para commits do Git" -}}
-{{- $gui   := promptBoolOnce   . "gui"   "Instalar apps com interface gráfica (navegador, Slack, VS Code...)" true -}}
 
-{{- /* distro: ubuntu | fedora | arch (vazio no Windows) */ -}}
+{{- $linguagens := list -}}
+{{- $apps := list -}}
+{{- if eq $perfil "completo" -}}
+{{-   $todas := list "node" "python" "java" "clojure" "erlang" "elixir" -}}
+{{-   $linguagens = promptMultichoiceOnce . "linguagens" "Linguagens (clojure leva o java, elixir leva o erlang)" $todas $todas -}}
+{{-   $opcoes := list -}}
+{{-   range $nome, $ids := $pkgs.apps -}}
+{{-     if hasKey $ids $so -}}{{- $opcoes = append $opcoes $nome -}}{{- end -}}
+{{-   end -}}
+{{- /* quem respondeu "não" à pergunta antiga de apps GUI começa com nenhum marcado */ -}}
+{{-   $padrao := $opcoes -}}
+{{-   if and (hasKey . "gui") (not .gui) -}}{{- $padrao = list -}}{{- end -}}
+{{-   $apps = promptMultichoiceOnce . "apps" "Apps" $opcoes $padrao -}}
+{{- end -}}
+
+{{- /* distro: ubuntu | fedora | arch (vazio no Windows e no macOS) */ -}}
 {{- $distro := "" -}}
 {{- if eq .chezmoi.os "linux" -}}
 {{-   $id   := .chezmoi.osRelease.id -}}
@@ -26,7 +50,9 @@
 sourceDir = {{ .chezmoi.sourceDir | quote }}
 
 [data]
-  name   = {{ $name | quote }}
-  email  = {{ $email | quote }}
-  gui    = {{ $gui }}
-  distro = {{ $distro | quote }}
+  name       = {{ $name | quote }}
+  email      = {{ $email | quote }}
+  perfil     = {{ $perfil | quote }}
+  linguagens = {{ $linguagens | toToml }}
+  apps       = {{ $apps | toToml }}
+  distro     = {{ $distro | quote }}

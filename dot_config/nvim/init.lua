@@ -122,16 +122,24 @@ require("lazy").setup({
 			{ "mason-org/mason.nvim", opts = {} },
 			"neovim/nvim-lspconfig",
 		},
-		opts = {
-			-- Coloque aqui os servidores das linguagens que você usa (ou instale depois via :Mason)
-			ensure_installed = {
-				"lua_ls",
-				"elixirls",
-				"clojure_lsp",
-				"ts_ls",
-				"html",
-			},
-		},
+		opts = function()
+			-- Só pede os servidores das linguagens que esta máquina tem (as linguagens são escolhidas
+			-- no `chezmoi init`; num servidor só há o node). Os outros dá para instalar via :Mason.
+			local function tem(cmd)
+				return vim.fn.executable(cmd) == 1
+			end
+			local servidores = { "lua_ls" }
+			if tem("elixir") then
+				table.insert(servidores, "elixirls")
+			end
+			if tem("clojure") or tem("lein") then
+				table.insert(servidores, "clojure_lsp")
+			end
+			if tem("npm") then
+				vim.list_extend(servidores, { "ts_ls", "html" })
+			end
+			return { ensure_installed = servidores }
+		end,
 	},
 
 	-- Autocomplete

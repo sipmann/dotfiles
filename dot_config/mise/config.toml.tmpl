@@ -1,22 +1,38 @@
-# Linguagens globais. Projetos podem fixar versões próprias com um mise.toml na pasta.
+{{- $e := includeTemplate "escolhas.json" . | fromJson -}}
+# Linguagens globais (escolhidas no `chezmoi init`). Projetos podem fixar versões próprias com um mise.toml na pasta.
 [tools]
-node = "lts"
-python = "3.14"
-uv = "latest"
-java = "temurin-21"     # Clojure precisa de Java
 # nvim com a mesma versão em todas as máquinas: o nvim-treesitter (branch main) exige 0.12+
 # e cada distro entrega uma (Ubuntu 26.04 = 0.11.6, Fedora 44 = 0.13)
 "aqua:neovim/neovim" = "0.12"
 {{- if ne .chezmoi.os "windows" }}
-clojure = "latest"
-erlang = "latest"
-elixir = "latest"
 tree-sitter = "latest" # CLI que o nvim-treesitter usa para compilar os parsers
 {{- end }}
-{{- if eq .chezmoi.os "windows" }}
+{{- if or (eq $e.perfil "servidor") (has "node" $e.linguagens) }}
+node = "lts"{{ if eq $e.perfil "servidor" }}  # os LSPs de JS/HTML do Mason precisam do npm{{ end }}
+{{- end }}
+{{- if has "python" $e.linguagens }}
+python = "3.14"
+uv = "latest"
+{{- end }}
+{{- if has "java" $e.linguagens }}
+java = "temurin-21"     # Clojure precisa de Java
+{{- end }}
+{{- if ne .chezmoi.os "windows" }}
+{{- if has "clojure" $e.linguagens }}
+clojure = "latest"
+{{- end }}
+{{- if has "erlang" $e.linguagens }}
+erlang = "latest"
+{{- end }}
+{{- if has "elixir" $e.linguagens }}
+elixir = "latest"
+{{- end }}
+{{- else }}
 # No Windows: Erlang e Elixir vêm do winget, Clojure via Leiningen (lein)
 {{- end }}
+{{- if has "python" $e.linguagens }}
 
 [settings]
 # python: usa o uv para criar venvs mais rápido
 python.uv_venv_auto = true
+{{- end }}

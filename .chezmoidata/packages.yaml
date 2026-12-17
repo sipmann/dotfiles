@@ -1,11 +1,12 @@
 # Lista única de pacotes. Editou aqui -> o próximo `chezmoi apply` instala o que faltar
 # (os scripts run_onchange_ rodam de novo quando o conteúdo deles muda).
 # O nvim não está aqui: vem do mise (dot_config/mise), com versão fixa em todas as máquinas.
+# Linguagens também vêm do mise; quais entram é escolhido no questionário do `chezmoi init`.
 
 packages:
+  # ================================================================== perfil completo
   # ------------------------------------------------------------------ Linux (repos da distro)
   apt:
-    # base
     - git
     - curl
     - wget
@@ -13,9 +14,8 @@ packages:
     - gpg
     - ca-certificates
     - fontconfig
-    # shell
+    - build-essential   # o nvim-treesitter compila os parsers
     - fish
-    # CLI
     - fzf
     - ripgrep
     - zoxide
@@ -24,17 +24,9 @@ packages:
     - yq
     - btop
     - lazygit
-    # containers
     - podman
     - podman-compose
-    # GUI
     - flatpak
-    # para o mise compilar o Erlang
-    - build-essential
-    - autoconf
-    - m4
-    - libncurses-dev
-    - libssl-dev
 
   dnf:
     - git
@@ -43,6 +35,9 @@ packages:
     - unzip
     - fontconfig
     - dnf-plugins-core
+    - gcc
+    - gcc-c++
+    - make
     - fish
     - fzf
     - ripgrep
@@ -56,14 +51,6 @@ packages:
     - podman
     - podman-compose
     - flatpak
-    - gcc
-    - gcc-c++
-    - make
-    - autoconf
-    - m4
-    - perl
-    - ncurses-devel
-    - openssl-devel
 
   pacman:
     - git
@@ -71,6 +58,7 @@ packages:
     - wget
     - unzip
     - fontconfig
+    - base-devel
     - fish
     - fzf
     - ripgrep
@@ -88,20 +76,26 @@ packages:
     - podman
     - podman-compose
     - flatpak
-    - base-devel
-    - ncurses
-    - openssl
 
-  # Apps GUI no Linux: Flathub, mesmo ID nas 3 distros (VS Code e Ghostty são nativos)
-  flatpak:
-    - com.google.Chrome
-    - app.zen_browser.zen
-    - com.slack.Slack
-    - com.discordapp.Discord
-    - org.telegram.desktop
-    - com.usebruno.Bruno
-    - md.obsidian.Obsidian
-    - com.bitwarden.desktop
+  # ------------------------------------------------------------------ macOS (Homebrew)
+  brew:
+    - git
+    - gh
+    - lazygit
+    - fish
+    - fzf
+    - ripgrep
+    - zoxide
+    - bat
+    - jq
+    - yq
+    - btop
+    - starship
+    - mise
+    - podman
+  brew_cask:       # terminal e fonte: sempre no perfil completo
+    - ghostty
+    - font-jetbrains-mono-nerd-font
 
   # ------------------------------------------------------------------ Windows (winget)
   winget:
@@ -120,24 +114,47 @@ packages:
       - jdx.mise
       - twpayne.chezmoi
       - DEVCOM.JetBrainsMonoNerdFont
-      # Erlang/Elixir pelo winget: no Windows o mise não compila o Erlang direito
-      - Erlang.ErlangOTP
-      - Elixir.Elixir
-    gui:
-      - Google.Chrome
-      - Zen-Team.Zen-Browser
-      - SlackTechnologies.Slack
-      - Discord.Discord
-      - Telegram.TelegramDesktop
-      - Microsoft.VisualStudioCode
-      - Bruno.Bruno
-      - Obsidian.Obsidian
-      - Bitwarden.Bitwarden
-      - Valve.Steam
-      - OBSProject.OBSStudio
-      - Microsoft.PowerToys
-      - 7zip.7zip
+    # Erlang/Elixir pelo winget (no Windows o mise não compila o Erlang direito); só se escolhidos
+    erlang: Erlang.ErlangOTP
+    elixir: Elixir.Elixir
     # Instalados por versões antigas deste repo e que agora vêm de outro lugar:
     # o próximo `chezmoi apply` desinstala se estiverem na máquina.
     remove:
       - Neovim.Neovim   # agora vem do mise (dot_config/mise), versão fixa
+
+  # ------------------------------------------------------------------ para o mise compilar o Erlang
+  # (só entra se erlang ou elixir forem escolhidos)
+  erlang_build:
+    apt: [autoconf, m4, libncurses-dev, libssl-dev]
+    dnf: [autoconf, m4, perl, ncurses-devel, openssl-devel]
+    pacman: [ncurses, openssl]
+    brew: [autoconf, openssl@3]
+
+  # ------------------------------------------------------------------ apps GUI (questionário)
+  # Cada app é uma opção no `chezmoi init`. Só aparecem os que têm pacote no sistema da máquina.
+  #   linux: ID do Flathub (o vscode é instalado do repo da Microsoft)
+  #   mac:   cask do Homebrew
+  #   windows: ID do winget
+  apps:
+    chrome:    { linux: com.google.Chrome,       mac: google-chrome,      windows: Google.Chrome }
+    zen:       { linux: app.zen_browser.zen,     mac: zen,                windows: Zen-Team.Zen-Browser }
+    slack:     { linux: com.slack.Slack,         mac: slack,              windows: SlackTechnologies.Slack }
+    discord:   { linux: com.discordapp.Discord,  mac: discord,            windows: Discord.Discord }
+    telegram:  { linux: org.telegram.desktop,    mac: telegram,           windows: Telegram.TelegramDesktop }
+    vscode:    { linux: code,                    mac: visual-studio-code, windows: Microsoft.VisualStudioCode }
+    bruno:     { linux: com.usebruno.Bruno,      mac: bruno,              windows: Bruno.Bruno }
+    obsidian:  { linux: md.obsidian.Obsidian,    mac: obsidian,           windows: Obsidian.Obsidian }
+    bitwarden: { linux: com.bitwarden.desktop,   mac: bitwarden,          windows: Bitwarden.Bitwarden }
+    steam:     { linux: com.valvesoftware.Steam, mac: steam,              windows: Valve.Steam }
+    obs:       { linux: com.obsproject.Studio,   mac: obs,                windows: OBSProject.OBSStudio }
+    powertoys: { windows: Microsoft.PowerToys }
+    7zip:      { windows: 7zip.7zip }
+
+  # ================================================================== perfil servidor
+  # Só o nvim e o que ele precisa: git, busca (ripgrep, fzf), compilador para os parsers
+  # do tree-sitter. O nvim, o tree-sitter e o node (LSPs do Mason) vêm do mise.
+  servidor:
+    apt: [git, curl, unzip, ca-certificates, ripgrep, fzf, build-essential]
+    dnf: [git, curl, unzip, ripgrep, fzf, gcc, make]
+    pacman: [git, curl, unzip, ripgrep, fzf, base-devel, mise]
+    brew: [git, ripgrep, fzf, mise]

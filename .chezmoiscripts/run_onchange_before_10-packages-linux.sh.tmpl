@@ -1,11 +1,16 @@
 {{ if and (eq .chezmoi.os "linux") (ne .distro "") -}}
 #!/usr/bin/env bash
 # Instala os pacotes do sistema (Ubuntu, Fedora ou Arch).
-# Roda de novo sempre que este script ou .chezmoidata/packages.yaml mudar.
+# Roda de novo sempre que a lista de pacotes, as escolhas do `chezmoi init` ou este script mudarem.
 set -euo pipefail
 
+{{- $e := includeTemplate "escolhas.json" . | fromJson }}
+{{- $erlang := has "erlang" $e.linguagens }}
 DISTRO={{ .distro | quote }}
-GUI={{ if .gui }}1{{ else }}0{{ end }}
+PERFIL={{ $e.perfil | quote }}
+# apps escolhidos no `chezmoi init` (IDs do Flathub; o vscode vem do repo da Microsoft)
+VSCODE={{ if has "vscode" $e.apps }}1{{ else }}0{{ end }}
+FLATPAKS=({{ range $e.apps }}{{ if ne . "vscode" }}{{ $id := get (get $.packages.apps .) "linux" }}{{ if $id }} {{ $id }}{{ end }}{{ end }}{{ end }} )
 
 bold=$'\e[1m' green=$'\e[32m' yellow=$'\e[33m' reset=$'\e[0m'
 step() { printf '\n%s==>%s %s%s%s\n' "$green" "$reset" "$bold" "$*" "$reset"; }
@@ -28,6 +33,35 @@ install_all() {
 mkdir -p "$HOME/.local/bin"
 export PATH="$HOME/.local/bin:$PATH"
 
+# ------------------------------------------------------------------ perfil servidor: só o nvim
+if [[ $PERFIL == servidor ]]; then
+  step "Pacotes do sistema ($DISTRO, servidor: só o nvim)"
+  case $DISTRO in
+    ubuntu) export DEBIAN_FRONTEND=noninteractive
+            pkg_install() { $SUDO apt-get install -y "$@"; }
+            quiet $SUDO apt-get update
+            install_all {{ .packages.servidor.apt | join " " }} ;;
+    fedora) pkg_install() { $SUDO dnf install -y "$@"; }
+            install_all {{ .packages.servidor.dnf | join " " }} ;;
+    arch)   pkg_install() { $SUDO pacman -S --needed --noconfirm "$@"; }
+            quiet $SUDO pacman -Sy --noconfirm
+            install_all {{ .packages.servidor.pacman | join " " }} ;;
+  esac
+  have mise || { curl -fsSL https://mise.run | MISE_INSTALL_PATH="$HOME/.local/bin/mise" sh >/dev/null && info "mise"; }
+
+  # o servidor fica no shell dele: só liga o mise no bash (e no zsh, se usar), para o nvim estar no PATH
+  mise_bin=$(command -v mise || echo "$HOME/.local/bin/mise")
+  for sh in bash zsh; do
+    rc="$HOME/.${sh}rc"
+    [[ $sh == zsh && ! -f $rc ]] && continue
+    grep -qs "mise activate $sh" "$rc" && continue
+    printf '\n# mise (dotfiles): nvim e ferramentas\neval "$(%s activate %s)"\n' "$mise_bin" "$sh" >> "$rc"
+    info "mise ligado no ~/.${sh}rc (abra outro terminal)"
+  done
+  info "pacotes ok"
+  exit 0
+fi
+
 step "Pacotes do sistema ($DISTRO)"
 case $DISTRO in
 # ------------------------------------------------------------------ Ubuntu / Debian
@@ -35,7 +69,7 @@ ubuntu)
   export DEBIAN_FRONTEND=noninteractive
   pkg_install() { $SUDO apt-get install -y "$@"; }
   quiet $SUDO apt-get update
-  install_all {{ .packages.apt | join " " }}
+  install_all {{ .packages.apt | join " " }}{{ if $erlang }} {{ .packages.erlang_build.apt | join " " }}{{ end }}
 
   $SUDO mkdir -p -m 755 /etc/apt/keyrings
   # gh: a versão do Ubuntu é velha demais, usa o repo oficial do GitHub
@@ -47,16 +81,14 @@ ubuntu)
       | $SUDO tee /etc/apt/sources.list.d/github-cli.list >/dev/null
     quiet $SUDO apt-get update && quiet $SUDO apt-get install -y gh || warn "gh não instalado"
   fi
-  if ((GUI)) && ! have code; then
+  if ((VSCODE)) && ! have code; then
     curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor \
       | $SUDO tee /etc/apt/keyrings/packages.microsoft.gpg >/dev/null
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/packages.microsoft.gpg] https://packages.microsoft.com/repos/code stable main" \
       | $SUDO tee /etc/apt/sources.list.d/vscode.list >/dev/null
     quiet $SUDO apt-get update && quiet $SUDO apt-get install -y code || warn "VS Code não instalado"
   fi
-  if ((GUI)); then
-    quiet $SUDO apt-get install -y ghostty || warn "Ghostty não está no repo desta versão (vem a partir do Ubuntu 26.04)"
-  fi
+  quiet $SUDO apt-get install -y ghostty || warn "Ghostty não está no repo desta versão (vem a partir do Ubuntu 26.04)"
   # o Ubuntu chama esses comandos de batcat/fdfind
   have batcat && ln -sfn "$(command -v batcat)" "$HOME/.local/bin/bat"
   ;;
@@ -64,16 +96,14 @@ ubuntu)
 # ------------------------------------------------------------------ Fedora
 fedora)
   pkg_install() { $SUDO dnf install -y "$@"; }
-  install_all {{ .packages.dnf | join " " }}
-  if ((GUI)); then
-    quiet $SUDO dnf copr enable -y scottames/ghostty && quiet $SUDO dnf install -y ghostty \
-      || warn "Ghostty não instalado (COPR scottames/ghostty)"
-    if ! have code; then
+  install_all {{ .packages.dnf | join " " }}{{ if $erlang }} {{ .packages.erlang_build.dnf | join " " }}{{ end }}
+  quiet $SUDO dnf copr enable -y scottames/ghostty && quiet $SUDO dnf install -y ghostty \
+    || warn "Ghostty não instalado (COPR scottames/ghostty)"
+  if ((VSCODE)) && ! have code; then
       $SUDO rpm --import https://packages.microsoft.com/keys/microsoft.asc
       printf '[code]\nname=Visual Studio Code\nbaseurl=https://packages.microsoft.com/yumrepos/vscode\nenabled=1\ngpgcheck=1\ngpgkey=https://packages.microsoft.com/keys/microsoft.asc\n' \
         | $SUDO tee /etc/yum.repos.d/vscode.repo >/dev/null
-      quiet $SUDO dnf install -y code || warn "VS Code não instalado"
-    fi
+    quiet $SUDO dnf install -y code || warn "VS Code não instalado"
   fi
   ;;
 
@@ -81,9 +111,9 @@ fedora)
 arch)
   pkg_install() { $SUDO pacman -S --needed --noconfirm "$@"; }
   quiet $SUDO pacman -Sy --noconfirm
-  install_all {{ .packages.pacman | join " " }}
+  install_all {{ .packages.pacman | join " " }}{{ if $erlang }} {{ .packages.erlang_build.pacman | join " " }}{{ end }}
   # VS Code oficial (com marketplace) só existe no AUR: compila o pacote sem precisar de paru/yay
-  if ((GUI)) && ! have code; then
+  if ((VSCODE)) && ! have code; then
     tmp=$(mktemp -d)
     if git clone -q --depth 1 https://aur.archlinux.org/visual-studio-code-bin.git "$tmp/vscode" \
        && (cd "$tmp/vscode" && quiet makepkg -si --noconfirm); then info "VS Code (AUR)"
@@ -97,24 +127,24 @@ esac
 have starship || { curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$HOME/.local/bin" >/dev/null && info "starship"; }
 have mise     || { curl -fsSL https://mise.run | MISE_INSTALL_PATH="$HOME/.local/bin/mise" sh >/dev/null && info "mise"; }
 
-# ------------------------------------------------------------------ apps GUI (Flathub)
-if ((GUI)); then
+# ------------------------------------------------------------------ apps GUI escolhidos (Flathub)
+if ((${#FLATPAKS[@]})); then
   step "Apps (Flathub)"
   quiet $SUDO flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-  for app in {{ .packages.flatpak | join " " }}; do
+  for app in "${FLATPAKS[@]}"; do
     if flatpak info "$app" >/dev/null 2>&1; then continue; fi
     quiet $SUDO flatpak install -y --noninteractive flathub "$app" && info "$app" || warn "não instalou: $app"
   done
+fi
 
-  # Nerd Font (no Arch veio pelo pacman)
-  font_dir="$HOME/.local/share/fonts/JetBrainsMonoNerdFont"
-  if [[ $DISTRO != arch && ! -d $font_dir ]]; then
-    tmp=$(mktemp -d)
-    curl -fsSL -o "$tmp/font.zip" https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip \
-      && mkdir -p "$font_dir" && unzip -q -o "$tmp/font.zip" -d "$font_dir" && fc-cache -f "$font_dir" >/dev/null \
-      && info "JetBrainsMono Nerd Font" || warn "não instalou a Nerd Font"
-    rm -rf "$tmp"
-  fi
+# Nerd Font (no Arch veio pelo pacman)
+font_dir="$HOME/.local/share/fonts/JetBrainsMonoNerdFont"
+if [[ $DISTRO != arch && ! -d $font_dir ]]; then
+  tmp=$(mktemp -d)
+  curl -fsSL -o "$tmp/font.zip" https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip \
+    && mkdir -p "$font_dir" && unzip -q -o "$tmp/font.zip" -d "$font_dir" && fc-cache -f "$font_dir" >/dev/null \
+    && info "JetBrainsMono Nerd Font" || warn "não instalou a Nerd Font"
+  rm -rf "$tmp"
 fi
 
 info "pacotes ok"
