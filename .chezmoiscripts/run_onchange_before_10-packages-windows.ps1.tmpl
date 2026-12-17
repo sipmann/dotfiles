@@ -1,74 +1,36 @@
 {{ if eq .chezmoi.os "windows" -}}
-# Instala os pacotes do Windows via winget.
-# Roda de novo sempre que este script ou .chezmoidata/packages.yaml mudar.
+# Instala os pacotes do Windows via winget (e remove os da lista "remove").
+# Roda de novo sempre que a lista de pacotes do Windows ou este script mudar.
 $ErrorActionPreference = 'Continue'
 
-$cli = @(
-{{- range .packages.winget.cli }}
-    '{{ . }}'
-{{- end }}
-)
-$gui = @(
-{{- if .gui }}
-{{- range .packages.winget.gui }}
-    '{{ . }}'
-{{- end }}
-{{- end }}
-)
-$remove = @(
-{{- range .packages.winget.remove }}
-    '{{ . }}'
-{{- end }}
-)
+{{ template "winget.ps1" . }}
 
-# Cada instalação tem um tempo máximo (padrão 10 min, ou WINGET_TIMEOUT_MIN): se o winget
-# travar (o instalador do Chrome às vezes fica parado, ou um UAC escondido atrás da janela),
-# mata o winget e o instalador e segue para o próximo pacote.
-$timeoutMin = if ($env:WINGET_TIMEOUT_MIN) { [int]$env:WINGET_TIMEOUT_MIN } else { 10 }
 $falhas = @()
-
-function Install-WingetPackage([string]$Id) {
-    winget list --id $Id -e --accept-source-agreements *> $null
-    if ($LASTEXITCODE -eq 0) { return }
-    Write-Host "    instalando $Id"
-    $log = Join-Path $env:TEMP "winget-$Id.log"
-    try {
-        $p = Start-Process winget -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -ArgumentList @(
-            'install', '--id', $Id, '-e', '--silent',
-            '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity')
-        $null = $p.Handle   # sem isso o ExitCode volta vazio no PowerShell 5.1
-    } catch {
-        Write-Warning "nao instalou: $Id ($_)"; $script:falhas += $Id; return
-    }
-    if (-not $p.WaitForExit($timeoutMin * 60 * 1000)) {
-        # /T leva junto o instalador que o winget abriu
-        taskkill /PID $p.Id /T /F *> $null
-        Write-Warning "nao instalou: $Id (travou por mais de $timeoutMin min, cancelado; log em $log)"
-        $script:falhas += $Id; return
-    }
-    if ($p.ExitCode -ne 0) {
-        Write-Warning "nao instalou: $Id (codigo $($p.ExitCode); log em $log)"
-        $script:falhas += $Id
-    }
-}
-
 Write-Host "`n==> Pacotes (winget)" -ForegroundColor Green
+
 foreach ($id in $remove) {
-    winget list --id $id -e --accept-source-agreements *> $null
-    if ($LASTEXITCODE -ne 0) { continue }
+    if (-not (Test-WingetInstalled $id)) { continue }
     Write-Host "    removendo $id"
-    winget uninstall --id $id -e --silent --disable-interactivity *> $null
-    if ($LASTEXITCODE -ne 0) { Write-Warning "nao removeu: $id (codigo $LASTEXITCODE)" }
+    $rc = Invoke-Winget $id (@('uninstall', '--id', $id, '-e', '--silent', '--disable-interactivity') + $wingetCommon)
+    if ($null -ne $rc -and $rc -ne 0) { Write-Warning "nao removeu: $id (codigo $rc)" }
 }
-foreach ($id in $cli + $gui) { Install-WingetPackage $id }
+
+foreach ($id in $cli + $gui) {
+    if (Test-WingetInstalled $id) { continue }
+    Write-Host "    instalando $id"
+    $rc = Invoke-Winget $id (@('install', '--id', $id, '-e', '--silent', '--accept-package-agreements', '--disable-interactivity') + $wingetCommon)
+    if ($rc -ne 0 -and $rc -ne $WINGET_JA_INSTALADO) {
+        if ($null -ne $rc) { Write-Warning "nao instalou: $id (codigo $rc, log em $env:TEMP\winget-$id.log)" }
+        $falhas += $id
+    }
+}
 if ($falhas) {
     Write-Warning ("ficaram sem instalar: " + ($falhas -join ', ') + ". Rode 'winget install --id <id> -e' na mao.")
 }
 
-# ~\.local\bin no PATH do usuário (lein e outros binários soltos)
+# ~\.local\bin e as pastas que os instaladores do Erlang e do Elixir não põem no PATH
 $bin = Join-Path $HOME '.local\bin'
 New-Item -ItemType Directory -Force $bin | Out-Null
-# ~\.local\bin e as pastas que os instaladores do Erlang e do Elixir não põem no PATH
 $extraPaths = @(
     $bin
     "$env:ProgramFiles\Erlang OTP\bin"

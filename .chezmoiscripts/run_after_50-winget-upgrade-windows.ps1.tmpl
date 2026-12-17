@@ -1,0 +1,27 @@
+{{ if eq .chezmoi.os "windows" -}}
+# Atualiza os pacotes da lista do winget (só eles, não o resto da máquina).
+# Roda em todo `chezmoi apply`, mas no máximo uma vez a cada 20 h.
+#   DOTFILES_UPGRADE=1  força agora      DOTFILES_UPGRADE=0  não atualiza
+$ErrorActionPreference = 'Continue'
+if ($env:DOTFILES_UPGRADE -eq '0') { exit 0 }
+
+$stamp = Join-Path $HOME '.local\state\dotfiles\winget-upgrade'
+if ($env:DOTFILES_UPGRADE -ne '1' -and (Test-Path $stamp) -and
+    (Get-Item $stamp).LastWriteTime -gt (Get-Date).AddHours(-20)) { exit 0 }
+
+{{ template "winget.ps1" . }}
+
+Write-Host "`n==> Atualizando pacotes (winget)" -ForegroundColor Green
+foreach ($id in $cli + $gui) {
+    if (-not (Test-WingetInstalled $id)) { continue }
+    $rc = Invoke-Winget $id (@('upgrade', '--id', $id, '-e', '--silent', '--accept-package-agreements', '--disable-interactivity') + $wingetCommon)
+    if ($rc -eq 0) { Write-Host "    $id atualizado" }
+    elseif ($null -ne $rc -and $rc -ne $WINGET_SEM_ATUALIZACAO) {
+        Write-Warning "nao atualizou: $id (codigo $rc, log em $env:TEMP\winget-$id.log)"
+    }
+}
+
+New-Item -ItemType Directory -Force (Split-Path $stamp) | Out-Null
+Set-Content $stamp (Get-Date -Format o)
+Write-Host "    atualizacao ok"
+{{ end -}}
