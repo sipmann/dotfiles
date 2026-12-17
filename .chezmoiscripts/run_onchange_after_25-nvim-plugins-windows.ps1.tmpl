@@ -1,0 +1,14 @@
+{{ if eq .chezmoi.os "windows" -}}
+# Deixa os plugins do nvim nas versões do lazy-lock.json. Roda de novo quando ele muda
+# (ex.: depois do merge do PR semanal "nvim: atualiza plugins").
+# lazy-lock hash: {{ include "dot_config/nvim/lazy-lock.json" | sha256sum }}
+$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+if (-not (Get-Command mise -ErrorAction SilentlyContinue)) { Write-Warning "mise nao encontrado, pulando plugins do nvim"; exit 0 }
+Set-Location $HOME
+
+Write-Host "`n==> Plugins do nvim (:Lazy restore)" -ForegroundColor Green
+$log = Join-Path $env:TEMP 'nvim-lazy-restore.log'
+mise exec -- nvim --headless "+Lazy! restore" +qa *> $log
+if ($LASTEXITCODE -eq 0) { Write-Host "    plugins ok" }
+else { Get-Content $log -Tail 20; Write-Warning ":Lazy restore falhou: abra o nvim e rode :Lazy restore" }
+{{ end -}}

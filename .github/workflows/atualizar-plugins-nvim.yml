@@ -1,0 +1,59 @@
+# Toda segunda: atualiza os plugins do nvim (lazy-lock.json), confere que o nvim sobe
+# sem erro e abre (ou atualiza) um PR com o que mudou em cada plugin.
+name: Atualizar plugins do nvim
+
+on:
+  schedule:
+    - cron: "0 12 * * 1"   # segunda, 9h em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: atualizar-plugins-nvim
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: nvim e tree-sitter na mesma versão que o mise instala nas máquinas
+        run: |
+          versao=$(sed -n 's/^"aqua:neovim\/neovim" = "\([^"]*\)".*/\1/p' dot_config/mise/config.toml.tmpl)
+          echo "nvim $versao"
+          curl -fsSL https://mise.run | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          mise use -g "aqua:neovim/neovim@$versao" tree-sitter@latest
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/share/mise/shims" >> "$GITHUB_PATH"
+
+      - name: Atualiza os plugins e confere
+        run: .github/scripts/atualizar-plugins-nvim.sh "$RUNNER_TEMP/nvim"
+
+      - name: Abre ou atualiza o PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- dot_config/nvim/lazy-lock.json; then
+            echo "nenhum plugin mudou"; exit 0
+          fi
+          branch=atualizar-plugins-nvim
+          {
+            echo "Plugins do nvim com versão nova (\`:Lazy update\` com o nvim do mise; o nvim subiu sem erro com eles)."
+            echo
+            cat "$RUNNER_TEMP/nvim/resumo.md"
+            echo
+            echo "Depois do merge, \`chezmoi update\` aplica nas máquinas: o lockfile novo e um \`:Lazy restore\`."
+          } > "$RUNNER_TEMP/corpo.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git commit -qam "nvim: atualiza plugins ($(date +%Y-%m-%d))"
+          git push -f origin "$branch"
+          if gh pr view "$branch" --json state -q .state 2>/dev/null | grep -qx OPEN; then
+            gh pr edit "$branch" --body-file "$RUNNER_TEMP/corpo.md"
+          else
+            gh pr create --head "$branch" --title "nvim: atualiza plugins" --body-file "$RUNNER_TEMP/corpo.md"
+          fi
