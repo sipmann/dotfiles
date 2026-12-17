@@ -16,16 +16,42 @@ $gui = @(
 {{- end }}
 )
 
+# Cada instalação tem um tempo máximo (padrão 10 min, ou WINGET_TIMEOUT_MIN): se o winget
+# travar (o instalador do Chrome às vezes fica parado, ou um UAC escondido atrás da janela),
+# mata o winget e o instalador e segue para o próximo pacote.
+$timeoutMin = if ($env:WINGET_TIMEOUT_MIN) { [int]$env:WINGET_TIMEOUT_MIN } else { 10 }
+$falhas = @()
+
 function Install-WingetPackage([string]$Id) {
     winget list --id $Id -e --accept-source-agreements *> $null
     if ($LASTEXITCODE -eq 0) { return }
     Write-Host "    instalando $Id"
-    winget install --id $Id -e --silent --accept-source-agreements --accept-package-agreements --disable-interactivity *> $null
-    if ($LASTEXITCODE -ne 0) { Write-Warning "nao instalou: $Id (codigo $LASTEXITCODE)" }
+    $log = Join-Path $env:TEMP "winget-$Id.log"
+    try {
+        $p = Start-Process winget -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -ArgumentList @(
+            'install', '--id', $Id, '-e', '--silent',
+            '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity')
+        $null = $p.Handle   # sem isso o ExitCode volta vazio no PowerShell 5.1
+    } catch {
+        Write-Warning "nao instalou: $Id ($_)"; $script:falhas += $Id; return
+    }
+    if (-not $p.WaitForExit($timeoutMin * 60 * 1000)) {
+        # /T leva junto o instalador que o winget abriu
+        taskkill /PID $p.Id /T /F *> $null
+        Write-Warning "nao instalou: $Id (travou por mais de $timeoutMin min, cancelado; log em $log)"
+        $script:falhas += $Id; return
+    }
+    if ($p.ExitCode -ne 0) {
+        Write-Warning "nao instalou: $Id (codigo $($p.ExitCode); log em $log)"
+        $script:falhas += $Id
+    }
 }
 
 Write-Host "`n==> Pacotes (winget)" -ForegroundColor Green
 foreach ($id in $cli + $gui) { Install-WingetPackage $id }
+if ($falhas) {
+    Write-Warning ("ficaram sem instalar: " + ($falhas -join ', ') + ". Rode 'winget install --id <id> -e' na mao.")
+}
 
 # ~\.local\bin no PATH do usuário (lein e outros binários soltos)
 $bin = Join-Path $HOME '.local\bin'
