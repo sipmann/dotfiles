@@ -4,10 +4,14 @@ node = "lts"
 python = "3.14"
 uv = "latest"
 java = "temurin-21"     # Clojure precisa de Java
+# nvim com a mesma versão em todas as máquinas: o nvim-treesitter (branch main) exige 0.12+
+# e cada distro entrega uma (Ubuntu 26.04 = 0.11.6, Fedora 44 = 0.13)
+"aqua:neovim/neovim" = "0.12"
 {{- if ne .chezmoi.os "windows" }}
 clojure = "latest"
 erlang = "latest"
 elixir = "latest"
+tree-sitter = "latest" # CLI que o nvim-treesitter usa para compilar os parsers
 {{- end }}
 {{- if eq .chezmoi.os "windows" }}
 # No Windows: Erlang e Elixir vêm do winget, Clojure via Leiningen (lein)

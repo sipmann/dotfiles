@@ -94,14 +94,17 @@ require("lazy").setup({
 		lazy = false,
 		build = ":TSUpdate",
 		config = function()
-			require("nvim-treesitter").install({
-				"elixir",
-				"heex",
-				"clojure",
-				"javascript",
-				"html",
-				"css",
-			})
+			-- No Windows não há compilador C: fica só com os parsers que já vêm com o nvim
+			if vim.fn.has("win32") == 0 then
+				require("nvim-treesitter").install({
+					"elixir",
+					"heex",
+					"clojure",
+					"javascript",
+					"html",
+					"css",
+				})
+			end
 
 			-- Ativa o highlight nativo do Tree-sitter sempre que houver parser para o arquivo
 			vim.api.nvim_create_autocmd("FileType", {
