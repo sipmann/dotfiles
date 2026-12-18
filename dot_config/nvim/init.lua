@@ -30,9 +30,38 @@ opt.splitright = true -- novos splits verticais abrem à direita
 opt.splitbelow = true -- novos splits horizontais abrem abaixo
 opt.undofile = true -- mantém histórico de Ctrl-Z (u) entre sessões
 
+opt.winborder = "rounded" -- all windows border rounded
+
+vim.diagnostic.config({
+	severity_sort = true,
+	float = {
+		border = "rounded",
+		source = true,
+		header = "",
+		prefix = "● ",
+	},
+	signs = {
+		text = {
+			[vim.diagnostic.severity.ERROR] = "✘",
+			[vim.diagnostic.severity.WARN] = "▲",
+			[vim.diagnostic.severity.INFO] = "●",
+			[vim.diagnostic.severity.HINT] = "»",
+		},
+	},
+})
+
 local map = vim.keymap.set
 
-map("n", "<Esc>", "<cmd>nohlsearch<CR>", { desc = "Limpa destaque da busca" })
+-- clear search text and closes floatin windows
+map("n", "<Esc>", function()
+	vim.cmd("nohlsearch")
+	for _, win in ipairs(vim.api.nvim_list_wins()) do
+		if vim.api.nvim_win_get_config(win).relative ~= "" then
+			pcall(vim.api.nvim_win_close, win, true)
+		end
+	end
+end, { desc = "Limpa destaque da busca" })
+
 map("n", "<leader>w", "<cmd>w<CR>", { desc = "Salvar arquivo" })
 map("n", "<leader>q", "<cmd>q<CR>", { desc = "Fechar janela" })
 
